@@ -2,6 +2,8 @@
 layout: ../layouts/ProjectsLayout.astro
 title: "React Testing Library Crash Course: Learn to Test React Components"
 description: "What the React Testing Library Crash Course covers: Vitest setup, queries, user events, and testing how components behave."
+publishedAt: "2024-12-07T07:31:51.000Z"
+updatedAt: "2026-10-23T05:05:30.000Z"
 ---
 
 If You’re a React Developer...

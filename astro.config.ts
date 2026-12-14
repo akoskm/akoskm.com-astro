@@ -8,25 +8,13 @@ import { remarkHeadingId } from "./src/lib/remarkHeadingId";
 import { remarkLiteralText } from "./src/lib/remarkLiteralText";
 import { remarkNoAutolink } from "./src/lib/remarkNoAutolink";
 import { rehypeTrimBreak } from "./src/lib/rehypeTrimBreak";
-import fs from "node:fs";
-import path from "node:path";
-import { SITE, THIN_TAGS_FILE } from "./src/config";
+import { SITE } from "./src/config";
+import { createSitemapPolicy } from "./src/utils/sitemapPolicy.mjs";
 
-function includeInSitemap(page: string) {
-  const file = path.join(process.cwd(), THIN_TAGS_FILE);
-  if (!fs.existsSync(file)) return true;
-
-  let thin: string[] = [];
-  try {
-    thin = JSON.parse(fs.readFileSync(file, "utf8")) as string[];
-  } catch {
-    return true;
-  }
-
-  const parts = new URL(page).pathname.split("/").filter(Boolean);
-  if (parts[0] !== "tags" || !parts[1]) return true;
-  return !thin.includes(decodeURIComponent(parts[1]));
-}
+const sitemapPolicy = createSitemapPolicy({
+  root: process.cwd(),
+  dev: process.env.NODE_ENV !== "production",
+});
 
 // https://astro.build/config
 export default defineConfig({
@@ -37,7 +25,12 @@ export default defineConfig({
     }),
     react(),
     sitemap({
-      filter: includeInSitemap,
+      filter: page => sitemapPolicy.include(page),
+      serialize(item) {
+        const lastmod = sitemapPolicy.lastmod(item.url);
+        if (!lastmod) return item;
+        return { ...item, lastmod };
+      },
     }),
   ],
   markdown: {

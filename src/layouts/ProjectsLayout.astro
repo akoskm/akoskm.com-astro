@@ -7,20 +7,59 @@ export interface Props {
   frontmatter: {
     title: string;
     description?: string;
+    publishedAt?: string;
+    updatedAt?: string;
   };
 }
 
 const { frontmatter } = Astro.props;
+const publishedAt = frontmatter.publishedAt;
+const updatedAt = frontmatter.updatedAt || publishedAt;
+
+function iso(value?: string) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
+
+const publishedIso = iso(publishedAt);
+const modifiedIso = iso(updatedAt);
+const showUpdated = Boolean(
+  publishedIso && modifiedIso && modifiedIso > publishedIso
+);
+const visibleDate = modifiedIso
+  ? new Date(modifiedIso).toLocaleDateString("en-US", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    })
+  : "";
 ---
 
 <Layout
   title={`${frontmatter.title} | ${SITE.title}`}
   description={frontmatter.description}
+  pubDatetime={publishedAt}
+  modDatetime={updatedAt}
 >
   <Breadcrumbs />
   <main id="main-content">
     <section id="about" class="prose mb-28 max-w-3xl prose-img:border-0">
       <h1 class="text-2xl tracking-wider sm:text-3xl">{frontmatter.title}</h1>
+      {
+        modifiedIso && (
+          <p class="not-prose mt-2 font-mono text-sm italic text-skin-muted">
+            {showUpdated ? (
+              <span>Updated: </span>
+            ) : (
+              <span class="sr-only">Published: </span>
+            )}
+            <time datetime={modifiedIso}>{visibleDate}</time>
+          </p>
+        )
+      }
       <slot />
     </section>
   </main>

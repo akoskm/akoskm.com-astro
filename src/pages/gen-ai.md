@@ -2,6 +2,8 @@
 layout: ../layouts/ProjectsLayout.astro
 title: "Generative AI with React JS: Build and Deploy Powerful AI Apps"
 description: "What Ákos Kőműves's OpenAI crash course covers: generating text, speech post-processing, a social companion app, and deploying generative AI with React."
+publishedAt: "2024-09-19T20:21:59.000Z"
+updatedAt: "2026-10-23T14:20:58.000Z"
 ---
 
 Generative AI is transforming app development, and with React JS, you can create cutting-edge, production-ready AI applications. In my book, "OpenAI Crash Course in One Hour: Build Production-Ready Generative AI Apps with React, TypeScript & Remix", you'll learn step-by-step how to leverage the <span class="font-black text-orange-600">OpenAI API in React</span> to create advanced apps.

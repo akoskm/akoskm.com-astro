@@ -2,6 +2,8 @@
 layout: ../layouts/ProjectsLayout.astro
 title: "Progressive Web App Example: Building Modern PWAs with React"
 description: "An overview of progressive web apps with React, and Ákos Kőműves's book on cloud-based PWAs with Supabase and TypeScript."
+publishedAt: "2024-09-18T19:47:18.000Z"
+updatedAt: "2026-10-23T14:20:58.000Z"
 ---
 
 Progressive Web Apps (PWAs) are revolutionizing how we interact with web applications by combining the best of both web and mobile experiences.
