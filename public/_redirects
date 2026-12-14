@@ -26,6 +26,11 @@
 /all-series   /series/            301!
 /all-series/  /series/            301!
 
+# Page 1 of paginated lists is the list index itself.
+/series/:serie/1  /series/:serie/  301!
+/tags/:tag/1      /tags/:tag/      301!
+/posts/1           /posts/           301!
+
 # Jekyll /YYYY/MM/DD/*.html, /blog/<slug>, and mistyped post URLs.
 /blog/typescript-practical-example-prop-type/                                      /typescript-practical-example-prop-type/                                   301
 /blog/typescript-practical-example-prop-type                                       /typescript-practical-example-prop-type/                                   301
