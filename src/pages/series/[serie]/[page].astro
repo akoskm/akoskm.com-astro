@@ -22,7 +22,7 @@ export async function getStaticPaths() {
     const seriePosts = getPostsBySerieSlug(posts, slug);
     const totalPages = getPageNumbers(seriePosts.length);
 
-    return totalPages.map(page => ({
+    return totalPages.slice(1).map(page => ({
       params: { serie: slug, page },
       props: { serie: slug, serieName: name, seriePosts },
     }));
