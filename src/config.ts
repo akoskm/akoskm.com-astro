@@ -35,13 +35,13 @@ export const SAME_AS = [
 ];
 
 /**
- * Tag pages with fewer posts than this are noindexed and left out of the sitemap.
- * 2 keeps every tag that has at least two posts. Single-post tags are the thin ones.
+ * A tag page with a single post repeats that article.
+ * noindex, follow keeps the post linked without indexing the duplicate.
+ * The sitemap uses a separate cutoff (SITEMAP_MIN_TAG_POSTS): tags with
+ * fewer than 3 posts are omitted there, and those pages stay indexable
+ * when they list two posts.
  */
 export const MIN_TAG_POSTS_TO_INDEX = 2;
-
-/** Written during the build and read by the sitemap filter. */
-export const THIN_TAGS_FILE = ".cache/thin-tags.json";
 
 export const LOGO_IMAGE = {
   enable: false,

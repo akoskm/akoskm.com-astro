@@ -85,6 +85,12 @@ const structuredData =
         description: metaDescription,
         url: canonicalURL,
         author: person,
+        ...(published
+          ? {
+              datePublished: published,
+              dateModified: modified || published,
+            }
+          : {}),
       };
 ---
 

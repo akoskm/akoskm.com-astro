@@ -1,3 +1,9 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Pings IndexNow after a successful production deploy. Failures are logged only.
+[[plugins]]
+  package = "./netlify/plugins/indexnow"
