@@ -1,10 +1,11 @@
 ---
 title: "Admin-user permissions in Supabase with RLS"
 publishedAt: "2022-12-17T11:16:14.212Z"
-description: "In this post, we will set up a stored procedure in Supabase that can identify if the user making the request is an actual admin user."
-brief: "I struggled to find simple and working implementation or guides for this super-common use case in Supabase:\nYou have a table with some use generated data.\nUsers can add data to this table and read and write only the data they added.\nAdmin users (who ..."
+updatedAt: "2026-12-14T12:00:00.000Z"
+description: "Promote a Supabase user to admin with an admins table and private.is_admin(), a security definer function. Policies use auth.uid(), not uid(). Keep the secret key off the client."
+brief: "A signed-in admin reads every row when their id is in the admins table and the select policy calls private.is_admin(). Everyone else reads only the rows they created, with created_by compared to auth.uid(). The function is security definer, and the secret key stays on the server."
 subtitle: "How to promote a Supabase user to an in-app admin user"
-readTimeInMinutes: 6
+readTimeInMinutes: 11
 coverImage: "../../assets/posts/admin-user-permissions-in-supabase-with-rls/cover.png"
 tags:
   - name: "Web Development"
@@ -19,21 +20,28 @@ tags:
     slug: "beginners"
 series: null
 draft: false
+faq:
+  - question: "Why does is_admin() return false when the user is in the admins table?"
+    answer: "The function ran as the caller, and Row Level Security hid the admins row, so exists() was false. Define private.is_admin() as security definer with search_path set to empty, and do not add a select policy on admins."
+  - question: "Can a Supabase RLS policy call uid()?"
+    answer: "No. The helper is auth.uid(). Write created_by = (select auth.uid()). The select wrapper lets Postgres evaluate it once per query."
+  - question: "Can I put an is_admin flag in user_metadata?"
+    answer: "No. A signed-in user can change their user_metadata. Store the admin id in a table the user cannot write, or copy that table into the JWT with a Custom Access Token Auth Hook."
+  - question: "Does this select policy let an admin update every row?"
+    answer: "No. The admin check in this post is on the select policy. An admin can read every cv row and can write only the rows where created_by is their id, unless you add that check to the update policy too."
 ---
 
-I struggled to find simple and working implementation or guides for this super-common use case in Supabase:
+A signed-in user reads every row when their id is in an `admins` table and the select policy calls `private.is_admin()`. Everyone else reads and writes only the rows they created, with `created_by = (select auth.uid())`. The function is `security definer` with an empty `search_path`, so it can read `admins` while that table stays closed to the client. The secret key stays on the server.
 
-You have a table with some use generated data.
+I struggled to find a simple and working implementation for this use case in Supabase:
+
+You have a table with some user-generated data.
 
 Users can add data to this table and read and write only the data they added.
 
 Admin users (who are some of the registered users) can read all data.
 
-In this post, we will set up a stored procedure in Supabase that can identify if the user making the request is an actual admin user.
-
-If it's an admin user, we will allow the user to read all data, not just the entries this user created.
-
-We won't be using the special `service_role` for this.
+We won't be using the secret key for this. That key bypasses Row Level Security. The current key is `sb_secret_...`. The legacy JWT is `service_role`. Supabase is deprecating `anon` and `service_role` in early 2027. Both still bypass RLS, and neither belongs in the browser.
 
 <div class="hn-embed-widget" id="substack"></div>
 
@@ -45,17 +53,17 @@ We wanted the system to be autonomous, meaning that employees sign up for an acc
 
 Later the employee can sign in and see and update the form they've filled out.
 
-Restricting updates only to the rows a particular user added is super easy ni Supabase. It only needs a simple [Row Level Security](https://supabase.com/docs/guides/auth/row-level-security) (RLS):
+Restricting those writes to the rows a particular user added is a policy on the table. The check is [`auth.uid()`](https://supabase.com/docs/guides/database/postgres/row-level-security), not `uid()`:
 
 ```sql
-created_by = uid()
+created_by = (select auth.uid())
 ```
 
-This RLS makes sure that the signed in user has access only to the rows where the `created_by` column is the same as the requesting user's ID.
+`(select auth.uid())` is the form from the current RLS guide. Postgres can evaluate it once per query instead of once per row. `auth.uid()` returns null when the JWT has no user id, which includes every `anon` request, so that comparison does not match.
 
 As our next feature, we started thinking about adding an administrator user.
 
-A user that could see it's own data as well as the data added by other users.
+A user that could see its own data as well as the data added by other users.
 
 We wanted to be able to promote one or more of the signed-up users to be administrators.
 
@@ -65,21 +73,21 @@ At this point, we already have some user registration, and some users have alrea
 
 Since Supabase already supplies the Users table as a built-in feature, we only created a single table called `cv` where we store our employee data:
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/yzvU519_C.png)
+![Supabase table editor showing the cv table, with id, first name, last name, and created_at.](../../assets/posts/admin-user-permissions-in-supabase-with-rls/yzvU519_C.png)
 
 Here are some of the solutions we considered for creating an administrator user:
 
-## The built-in service\_role {#heading-the-built-in-servicerole}
+## The built-in service_role {#heading-the-built-in-servicerole}
 
-Supabase has a unique JWT token that can skip the RLS checks so that we can use this token to read and update any record in our table.
+Supabase has a key that skips the RLS checks, so a client using it can read and update any record in our table.
 
-However, the Supabase description on the API Settings page states:
+The docs put it this way: a secret key bypasses Row Level Security, so it must never leave the server. The Dashboard copy I quoted in 2022 said the same thing about `service_role`: never share it publicly.
 
-> This key has the ability to bypass Row Level Security. Never share it publicly.
-
-And because we planned to have no backend for this application, we had no idea where we would put this token where it can't be abused.
+And because we planned to have no backend for this application, we had no idea where we would put this key where it can't be abused.
 
 Or if we were to create a serverless function and expose an endpoint for the admins they can use to list all employees, how would we restrict other clients not calling the endpoint?
+
+Use the publishable key (`sb_publishable_...`) in the browser. A signed-in user still goes through RLS as `authenticated`.
 
 ## Stored procedures {#heading-stored-procedures}
 
@@ -100,107 +108,200 @@ Technically all you need to do is an `admins` table where you store all user IDs
 Where the columns are as follows:
 
 *   `id` is an autogenerated ID for this row
-    
+
 *   `user_id` is an ID from Supabase's built-in Users table
-    
+
 *   `created_at` - when the entry was created, it defaults to `now()`.
-    
 
-With a table such as this in place, we should be able to create a stored procedure that checks if the user making the current request exists in the above table.
+With a table such as this in place, we should be able to create a function that checks if the user making the current request exists in the above table.
 
-More precisely, we want to find out if the user's ID that you can get with `auth.uid()` present in the above table:
+More precisely, we want to find out if the id from `auth.uid()` is in that table:
 
 ```sql
 select exists(
-  select 1 from admins where user_id = auth.uid()
+  select 1 from public.admins where user_id = (select auth.uid())
 )
 ```
 
 # Supabase setup {#heading-supabase-setup}
 
+Run this in the SQL Editor: Dashboard → SQL Editor → New query → Run. The function dialog in the screenshots is the 2022 UI. It asked for the body, and the return type and advanced settings could not be edited after you saved. Create the function in the SQL Editor.
+
 ## Stored procedure {#heading-stored-procedure}
 
-Supabase allows you to add stored procedures through their web interface:
+The old screen was Database → Functions:
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/FIKXth00h.png)
+![The 2022 Supabase Database menu opened on Functions, with is_admin listed under the public schema.](../../assets/posts/admin-user-permissions-in-supabase-with-rls/FIKXth00h.png)
 
-Although I would much prefer an input where I define the entire procedure in the language I chose than a window where you can define only part of the procedure.
+And the form only took the `BEGIN` / `END` body:
 
-It took me some time until I figured out the parts I had to omit:
+![The 2022 Add a new function dialog for is_admin, return type bool, with only the plpgsql body filled in.](../../assets/posts/admin-user-permissions-in-supabase-with-rls/ktOs-w4gy.png)
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/ktOs-w4gy.png)
+That body is a `security invoker` function in `public`. It runs as the signed-in user, so RLS on `admins` applies to it. It is also callable through the Data API. Don't ship that version.
 
-The other problem is that you can't edit the function's return type or the advanced parameters in the edit dialog once you save this function.
-
-So make sure you get it right on the first try.
-
-Otherwise you have to delete and re-create it.
-
-Here's the procedure's code:
+The function has to live in a schema that is not in Exposed schemas (Project Settings → Data API). The RLS guide uses `private`. It runs as the owner (`security definer`), which on the SQL Editor is `postgres` and bypasses RLS. `search_path` is empty so a caller cannot point an unqualified name at their own object.
 
 ```sql
-BEGIN
-  return (
-    select exists(
-      select 1 from admins where user_id = auth.uid()
-    )
+create schema if not exists private;
+
+create or replace function private.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.admins
+    where user_id = (select auth.uid())
   );
-END;
+$$;
+
+revoke all on function private.is_admin() from public;
+revoke all on function private.is_admin() from anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_admin() to authenticated;
+
+drop function if exists public.is_admin();
 ```
 
-Make sure you set the return type to `bool` inside the dialog!
+`public.is_admin()` is the function from the old dialog. Drop it so a policy cannot keep calling the invoker version. `authenticated` needs `execute` because the policy runs as that role. The function only answers whether the caller is an admin, and `private` stays off the Data API's exposed schemas. A later function in `private` is executable by `public` until you revoke that, same as above. Don't leave a `security definer` function that way.
 
 ## RLS {#heading-rls}
 
 ### admins table {#heading-admins-table}
 
-The next and equally important step is setting up the RLS for the `admins` table.
+The next and equally important step is setting up RLS for the `admins` table.
 
-First, I made a mistake by not setting up a RLS for the `admins` table at all.
+First, I made a mistake by not setting up RLS for the `admins` table at all.
 
-This resulted in all `is_admin()` returning false - even if I knew the user who made the request was in the `admins` table.
+This resulted in `is_admin()` returning false, even when I knew the user who made the request was in the `admins` table.
 
-It was, except that the `admins` table hasn't had an RLS that allows data read.
+The function ran as the caller. The row was there, and the caller was not allowed to see it.
 
 *Users can't read the table if you turn on RLS for a table but set up no RLS rules.*
 
-The RLS is super simple for this use case because I want the user to be able to read the row that the same user created:
+If RLS is off, the default grants on a new `public` table still let `anon` and `authenticated` read and write every row. Turn RLS on, then revoke those grants. Adding a policy does not revoke them.
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/gcGYs4fxM.png)
+The policy I added in 2022 was the wrong fix. I let the caller read the admin row they "created", and I copied `user_id` into `created_by` so the check would pass:
 
-So when I'm adding a new admin user, I have to make sure that I set the `created_by` to the same ID as the `user_id`:
+![The 2022 policy editor on public.admins, target role authenticated, USING expression created_by = uid().](../../assets/posts/admin-user-permissions-in-supabase-with-rls/gcGYs4fxM.png)
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/8qluMH2o2.png)
+![An admins row where user_id and created_by hold the same uuid.](../../assets/posts/admin-user-permissions-in-supabase-with-rls/8qluMH2o2.png)
 
-Although, I believe I would also be safe with a simple `true` expression for this RLS.
+`uid()` is not a Supabase function, so that expression does not run. A `true` policy, which I also considered, lets every signed-in user read the whole admin list. Worse: if `authenticated` still has `insert` on `admins`, someone can insert their own id and become an admin.
 
-This would enable reads for every authenticated user.
+Don't add a policy for `anon` or `authenticated` on `admins`. Promote a user from the SQL Editor, which runs as the owner and bypasses RLS. Copy the id from Authentication → Users.
 
-Because the table doesn't contain any sensitive information, only if a user is an administrator or not, this could work too.
+```sql
+create table if not exists public.admins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admins enable row level security;
+
+revoke all on table public.admins from anon, authenticated;
+
+drop policy if exists "Enable read access for admin users" on public.admins;
+
+insert into public.admins (user_id)
+values ('00000000-0000-0000-0000-000000000000');
+```
+
+Replace the uuid with the user's id before you run the insert. The foreign key rejects an id that is not in `auth.users`. There is no `created_by` column. That column only existed so the old policy could see the row.
 
 ### cv table {#heading-cv-table}
 
-Finally, add a `SELECT` RLS for your cv table:
+Finally, add policies for `cv`. This is the select policy I wanted, with the function and the helper corrected:
 
 ```sql
-(is_admin() OR (created_by = uid()))
+(select private.is_admin()) or created_by = (select auth.uid())
 ```
 
-![](../../assets/posts/admin-user-permissions-in-supabase-with-rls/HmmY7zz9g.png)
+The 2022 editor had the old expression, `is_admin()` and `uid()`:
 
-If you're new to RLS, I highly suggest you read the official [documentation](https://supabase.com/docs/guides/auth/row-level-security), which will answer most of your questions.
+![The 2022 policy editor on public.cv, USING expression (is_admin() OR (created_by = uid())).](../../assets/posts/admin-user-permissions-in-supabase-with-rls/HmmY7zz9g.png)
+
+The full statements, including the writes the employee form needs. Admins can read every row. They do not write every row unless you add that to the update policy.
+
+```sql
+alter table public.cv enable row level security;
+
+revoke all on table public.cv from anon;
+grant select, insert, update, delete on table public.cv to authenticated;
+
+drop policy if exists "Enable read access for user uploaded CVs" on public.cv;
+drop policy if exists "Users read their own cv rows, admins read all" on public.cv;
+drop policy if exists "Users insert their own cv rows" on public.cv;
+drop policy if exists "Users update their own cv rows" on public.cv;
+drop policy if exists "Users delete their own cv rows" on public.cv;
+
+create policy "Users read their own cv rows, admins read all"
+on public.cv
+for select
+to authenticated
+using (
+  (select private.is_admin())
+  or created_by = (select auth.uid())
+);
+
+create policy "Users insert their own cv rows"
+on public.cv
+for insert
+to authenticated
+with check (created_by = (select auth.uid()));
+
+create policy "Users update their own cv rows"
+on public.cv
+for update
+to authenticated
+using (created_by = (select auth.uid()))
+with check (created_by = (select auth.uid()));
+
+create policy "Users delete their own cv rows"
+on public.cv
+for delete
+to authenticated
+using (created_by = (select auth.uid()));
+```
+
+`to authenticated` keeps `anon` out. A policy with no `to` applies to `public`, which includes signed-out requests.
+
+If you're new to RLS, the [Row Level Security guide](https://supabase.com/docs/guides/database/postgres/row-level-security) is the one that matches this SQL. The old `/docs/guides/auth/row-level-security` URL now redirects there. Functions are in the [database functions guide](https://supabase.com/docs/guides/database/functions).
 
 # Conclusion {#heading-conclusion}
 
 Here's a summary of what we needed to promote some of our existing Supabase users to admin users:
 
-*   `admins` table to keep track of user IDs that belong to users we want to have admin rights
-    
-*   `is_admin` stored procedure
-    
-*   RLS for the `admins` table so users making the request can figure out if they're admins or not
-    
-*   RLS for our `cv` table to allow reads if the user is admin or it created the entry
-    
+*   `admins` table to keep track of user IDs that belong to users we want to have admin rights, with RLS on and no policies for `anon` or `authenticated`
 
-Need help with configuring your Supabase setup, let me know in the comments below or reach out to me on Twitter [@akoskm](http://twitter.com/akoskm).
+*   `private.is_admin()`, `security definer`, empty `search_path`
+
+*   a select policy on `cv` that allows the row when that function is true or `created_by` is `auth.uid()`
+
+*   separate insert, update, and delete policies so an employee can still write the row they created
+
+*   the secret key kept on the server
+
+Need help with configuring your Supabase setup, reach out to me on X [@akoskm](https://x.com/akoskm).
+
+## FAQ {#heading-faq}
+
+### Why does is_admin() return false when the user is in the admins table?
+
+The function ran as the caller, and Row Level Security hid the admins row, so exists() was false. Define private.is_admin() as security definer with search_path set to empty, and do not add a select policy on admins.
+
+### Can a Supabase RLS policy call uid()?
+
+No. The helper is auth.uid(). Write created_by = (select auth.uid()). The select wrapper lets Postgres evaluate it once per query.
+
+### Can I put an is_admin flag in user_metadata?
+
+No. A signed-in user can change their user_metadata. Store the admin id in a table the user cannot write, or copy that table into the JWT with a Custom Access Token Auth Hook.
+
+### Does this select policy let an admin update every row?
+
+No. The admin check in this post is on the select policy. An admin can read every cv row and can write only the rows where created_by is their id, unless you add that check to the update policy too.
