@@ -1,8 +1,8 @@
 ---
 title: "electron-builder: Mac, Windows, and Linux builds"
 publishedAt: "2022-09-26T05:15:22.477Z"
-updatedAt: "2026-10-24T12:00:00.000Z"
-description: "electron-builder 26.18.0 and Electron 45: one config for a Mac dmg, a Windows NSIS installer, and a Linux AppImage. Notarize with notarytool, then publish."
+updatedAt: "2026-12-21T09:00:00.000Z"
+description: "Package an Electron app for macOS (dmg), Windows (NSIS), and Linux (AppImage/deb) with electron-builder, a package.json build config, and npm run dist."
 coverImage: "../../assets/covers/electron-builder.png"
 tags:
   - name: "JavaScript"
@@ -21,28 +21,7 @@ series:
 draft: false
 ---
 
-In this post of our [Electron series](https://akoskm.com/series/electron), we'll learn how to package your Electron application with electron builder so you can distribute it.
-
-There are two ways to distribute your app. You can simply make your source code public, let users download it, package it, and run the app for themselves.
-
-Distributing source code has two disadvantages:
-
-1. it's inconvenient - depending on your app, your users might not have the tools to run or package your app
-2. you don't want to make your app's source code public and available to download for everyone.
-
-Distributing your app as a package is probably the best way to get your software to users.
-
-There are two main ways to package an electron app:
-
-- manually
-- with tooling, such as [electron-builder](https://www.electron.build/)
-
-The manual process involves downloading the Electron executable and setting up a specific directory structure. It's more complicated and includes more steps than using electron-builder; thus, it's more error-prone. However, if you want to see how to do that, check it out [here](https://www.electronjs.org/docs/latest/tutorial/application-distribution#manual-packaging).
-
-I recommend using a tool such as electron-builder for two reasons:
-
-- it's super simple to configure. All your configuration is in the `package.json` file of the app, and you can configure multiple distributions in the same place
-- it automatically creates the appropriate directories; this includes setting up the correct way to handle the app assets if you have any
+Install `electron-builder` as a dev dependency. Add `"dist": "electron-builder"` and a `"build"` block (`appId` plus macOS, Windows, and Linux targets) to `package.json`. Run `npm run dist` to generate the installers in `dist/`.
 
 ## Setup
 
