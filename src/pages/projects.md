@@ -17,6 +17,7 @@ description: "Books, courses, and apps by Ákos Kőműves, including React testi
 ### Apps:
 
 - [One Task X](https://onetaskx.com/) - a simple task manager that requires no login. [#4 launch of the day on Product Hunt!](https://www.producthunt.com/products/one-task-x#one-task-x)
+- [XUsage](https://xusage.akoskm.com/) - weekly X Subscription usage in the Mac menu bar.
 - [Kid Care Cards](https://kidcarecards.com/) - Track solutions that helped your child. When the same issue comes up again, you'll know exactly what to do. It's open source so you can host it yourself.
 
 # Retired 🪦

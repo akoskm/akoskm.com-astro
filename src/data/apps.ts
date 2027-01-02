@@ -102,4 +102,11 @@ export const LISTED_APPS: ListedApp[] = [
     icon: "/assets/apps/onetaskx.png",
     external: true,
   },
+  {
+    name: "XUsage",
+    summary: "Weekly X Subscription usage in the Mac menu bar.",
+    href: "https://xusage.akoskm.com/",
+    icon: "/assets/apps/xusage.png",
+    external: true,
+  },
 ];
